@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>BTC Signal Analyzer</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Cairo:wght@300;400;700;900&display=swap');
+
+:root {
+  --bg: #060b10;
+  --panel: #0a1520;
+  --border: #0f2535;
+  --accent: #00d4ff;
+  --green: #00ff88;
+  --red: #ff3355;
+  --yellow: #ffcc00;
+  --dim: #2a4a5a;
+  --text: #b0ccd8;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Cairo', sans-serif;
+  min-height: 100vh;
+  background-image:
+    linear-gradient(rgba(0,212,255,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,0.025) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.wrap { max-width: 480px; margin: 0 auto; padding: 12px; }
+
+/* ── Header ── */
+.hdr {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-bottom: 2px solid var(--accent);
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.hdr-title { font-size: 18px; font-weight: 900; letter-spacing: 2px; }
+.hdr-title span { color: var(--accent); }
+.hdr-sub { font-family: 'Share Tech Mono', monospace; font-size: 9px; color: var(--dim); margin-top: 3px; }
+.source-badge {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  padding: 2px 7px;
+  margin-top: 4px;
+  display: inline-block;
+  opacity: 0.7;
+}
+
+.live-pill {
+  display: flex; align-items: center; gap: 6px;
+  border: 1px solid var(--green);
+  padding: 4px 10px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  color: var(--green);
+  background: rgba(0,255,136,0.07);
+}
+.dot { width:7px;height:7px;background:var(--green);border-radius:50%;animation:blink 1s infinite; }
+@keyframes blink { 0%,100%{opacity:1}50%{opacity:0.3} }
+
+/* ── Price Card ── */
+.price-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 18px 16px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.price-big {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 34px;
+  color: var(--accent);
+  text-shadow: 0 0 16px rgba(0,212,255,0.3);
+  line-height: 1;
+}
+.price-lbl { font-size: 10px; color: var(--dim); letter-spacing: 1px; margin-bottom: 6px; }
+.price-chg { font-family: 'Share Tech Mono', monospace; font-size: 13px; margin-top: 5px; }
+.up{color:var(--green)} .dn{color:var(--red)}
+
+.price-stats { text-align: left; }
+.pstat { margin-bottom: 6px; }
+.pstat-lbl { font-size: 9px; color: var(--dim); font-family:'Share Tech Mono',monospace; }
+.pstat-val { font-family:'Share Tech Mono',monospace; font-size: 13px; color: var(--text); }
+
+/* ── Signal Box ── */
+.signal-box {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 20px 16px;
+  margin-bottom: 12px;
+  text-align: center;
+}
+.sig-badge {
+  display: inline-block;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 24px;
+  font-weight: bold;
+  padding: 12px 36px;
+  border: 2px solid;
+  letter-spacing: 3px;
+  transition: all 0.4s;
+}
+.sig-badge.LONG  { color:var(--green);border-color:var(--green);box-shadow:0 0 24px rgba(0,255,136,0.2); }
+.sig-badge.SHORT { color:var(--red);border-color:var(--red);box-shadow:0 0 24px rgba(255,51,85,0.2); }
+.sig-badge.WAIT  { color:var(--yellow);border-color:var(--yellow);box-shadow:0 0 24px rgba(255,204,0,0.15); }
+
+.sig-sub { font-size: 11px; color: var(--dim); margin-top: 10px; line-height: 1.6; padding: 0 8px; }
+
+.conf-wrap { margin-top: 14px; }
+.conf-lbl { font-size: 11px; color: var(--dim); margin-bottom: 5px; }
+.conf-bar { height: 5px; background: var(--border); }
+.conf-fill { height:100%;background:linear-gradient(90deg,var(--accent),var(--green));transition:width 0.8s ease; }
+
+/* ── Indicators ── */
+.ind-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.ind-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-right: 3px solid var(--dim);
+  padding: 12px;
+  transition: border-color 0.3s;
+}
+.ind-card.bullish { border-right-color: var(--green); }
+.ind-card.bearish { border-right-color: var(--red); }
+.ind-card.neutral { border-right-color: var(--yellow); }
+
+.ind-name { font-size: 9px; color: var(--dim); font-family:'Share Tech Mono',monospace; letter-spacing:1px; }
+.ind-val { font-family:'Share Tech Mono',monospace; font-size:17px; margin:5px 0 3px; }
+.ind-val.bullish{color:var(--green)} .ind-val.bearish{color:var(--red)} .ind-val.neutral{color:var(--yellow)}
+.ind-detail { font-size: 10px; color: var(--dim); line-height: 1.4; }
+
+/* ── Setup ── */
+.setup-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.sec-title {
+  font-family:'Share Tech Mono',monospace;
+  font-size: 11px;
+  color: var(--accent);
+  letter-spacing: 2px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.setup-grid { display:grid;grid-template-columns:1fr 1fr;gap:10px; }
+.s-lbl { font-size: 9px; color:var(--dim); font-family:'Share Tech Mono',monospace; letter-spacing:1px; }
+.s-val { font-family:'Share Tech Mono',monospace; font-size:15px; margin-top:3px; }
+.s-entry{color:var(--accent)} .s-tp{color:var(--green)} .s-sl{color:var(--red)} .s-be{color:var(--yellow)}
+
+/* ── Compound ── */
+.compound-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.cmp-grid { display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin-top:12px; }
+.t-box {
+  aspect-ratio:1;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  border:1px solid var(--border);
+  font-family:'Share Tech Mono',monospace;
+  transition:all 0.3s;
+  cursor: pointer;
+}
+.t-box .tn{font-size:8px;color:var(--dim)}
+.t-box .tv{font-size:9px;margin-top:1px}
+.t-box.done{background:rgba(0,255,136,0.07);border-color:var(--green);color:var(--green)}
+.t-box.curr{background:rgba(0,212,255,0.1);border-color:var(--accent);color:var(--accent);animation:glow 1.5s infinite}
+.t-box.pend{color:var(--dim)}
+@keyframes glow{0%,100%{box-shadow:0 0 5px rgba(0,212,255,0.2)}50%{box-shadow:0 0 14px rgba(0,212,255,0.5)}}
+
+.cmp-capital {
+  display:flex;justify-content:space-between;align-items:center;
+  margin-top:12px;padding-top:10px;border-top:1px solid var(--border);
+}
+.cmp-now { font-size:11px;color:var(--dim); }
+.cmp-now span { font-family:'Share Tech Mono',monospace;font-size:16px;color:var(--green); }
+.cmp-target { text-align:left;font-size:11px;color:var(--dim); }
+.cmp-target span { font-family:'Share Tech Mono',monospace;font-size:14px;color:var(--yellow); }
+
+/* ── Trade controls ── */
+.trade-controls {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.btn-win {
+  flex:1; padding:12px;
+  background: rgba(0,255,136,0.1);
+  border: 1px solid var(--green);
+  color: var(--green);
+  font-family:'Cairo',sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.btn-win:hover { background: rgba(0,255,136,0.2); }
+.btn-lose {
+  flex:1; padding:12px;
+  background: rgba(255,51,85,0.1);
+  border: 1px solid var(--red);
+  color: var(--red);
+  font-family:'Cairo',sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.btn-lose:hover { background: rgba(255,51,85,0.2); }
+.btn-reset {
+  padding:12px 16px;
+  background: transparent;
+  border: 1px solid var(--dim);
+  color: var(--dim);
+  font-family:'Cairo',sans-serif;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.btn-reset:hover { border-color:var(--text);color:var(--text); }
+
+/* ── Refresh Btn ── */
+.refresh-btn {
+  width:100%;
+  background:transparent;
+  border:1px solid var(--accent);
+  color:var(--accent);
+  font-family:'Cairo',sans-serif;
+  font-weight:700;
+  font-size:15px;
+  padding:14px;
+  cursor:pointer;
+  letter-spacing:1px;
+  margin-bottom:12px;
+  transition:all 0.2s;
+}
+.refresh-btn:hover,.refresh-btn:active { background:rgba(0,212,255,0.1); }
+.refresh-btn:disabled { opacity:0.4;cursor:not-allowed; }
+
+/* ── Error ── */
+.err-box {
+  background:rgba(255,51,85,0.08);
+  border:1px solid var(--red);
+  color:var(--red);
+  font-family:'Share Tech Mono',monospace;
+  font-size:11px;
+  padding:10px 12px;
+  margin-bottom:12px;
+  line-height:1.6;
+  display:none;
+}
+
+/* ── Log ── */
+.log-card { background:var(--panel);border:1px solid var(--border);padding:14px;margin-bottom:20px; }
+.log-list { margin-top:10px;max-height:130px;overflow-y:auto; }
+.log-row {
+  font-family:'Share Tech Mono',monospace;font-size:10px;
+  padding:4px 0;border-bottom:1px solid var(--border);
+  display:flex;gap:10px;
+}
+.log-t{color:var(--dim);min-width:55px}
+.log-m{color:var(--text)}
+.log-m.ok{color:var(--green)}.log-m.warn{color:var(--yellow)}.log-m.err{color:var(--red)}
+
+.legend{display:flex;gap:14px;margin-top:8px;font-family:'Share Tech Mono',monospace;font-size:9px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Header -->
+  <div class="hdr">
+    <div>
+      <div class="hdr-title"><span>BTC</span> ANALYZER</div>
+      <div class="hdr-sub">SMC · ICHIMOKU · RSI · 20x LEVERAGE</div>
+      <span class="source-badge">OKX API</span>
+    </div>
+    <div class="live-pill"><div class="dot"></div>LIVE</div>
+  </div>
+
+  <!-- Refresh -->
+  <button class="refresh-btn" id="refreshBtn" onclick="fetchAndAnalyze()">⟳ تحليل الآن</button>
+  <div class="err-box" id="errBox"></div>
+
+  <!-- Price -->
+  <div class="price-card">
+    <div>
+      <div class="price-lbl">BTC-USDT · OKX</div>
+      <div class="price-big" id="priceVal">---</div>
+      <div class="price-chg" id="priceChg">جاري التحميل...</div>
+    </div>
+    <div class="price-stats">
+      <div class="pstat"><div class="pstat-lbl">HIGH 24H</div><div class="pstat-val" id="high24">---</div></div>
+      <div class="pstat"><div class="pstat-lbl">LOW 24H</div><div class="pstat-val" id="low24">---</div></div>
+      <div class="pstat"><div class="pstat-lbl">آخر تحديث</div><div class="pstat-val" id="updTime">---</div></div>
+    </div>
+  </div>
+
+  <!-- Signal -->
+  <div class="signal-box">
+    <div class="sig-badge WAIT" id="sigBadge">◈ WAIT</div>
+    <div class="sig-sub" id="sigSub">في انتظار البيانات...</div>
+    <div class="conf-wrap">
+      <div class="conf-lbl">قوة الإشارة: <span id="confPct">0</span>%</div>
+      <div class="conf-bar"><div class="conf-fill" id="confFill" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <!-- Indicators -->
+  <div class="ind-grid">
+    <div class="ind-card neutral" id="cIch">
+      <div class="ind-name">ICHIMOKU 4H</div>
+      <div class="ind-val neutral" id="vIch">---</div>
+      <div class="ind-detail" id="dIch">جاري الحساب</div>
+    </div>
+    <div class="ind-card neutral" id="cRsi">
+      <div class="ind-name">RSI (14)</div>
+      <div class="ind-val neutral" id="vRsi">---</div>
+      <div class="ind-detail" id="dRsi">جاري الحساب</div>
+    </div>
+    <div class="ind-card neutral" id="cFib">
+      <div class="ind-name">FIBONACCI 0.618</div>
+      <div class="ind-val neutral" id="vFib">---</div>
+      <div class="ind-detail" id="dFib">Golden Pocket</div>
+    </div>
+    <div class="ind-card neutral" id="cSmc">
+      <div class="ind-name">SMC / FVG / OB</div>
+      <div class="ind-val neutral" id="vSmc">---</div>
+      <div class="ind-detail" id="dSmc">CHoCH + MSS</div>
+    </div>
+    <div class="ind-card neutral" id="cTrend">
+      <div class="ind-name">TREND BIAS</div>
+      <div class="ind-val neutral" id="vTrend">---</div>
+      <div class="ind-detail" id="dTrend">EMA Momentum</div>
+    </div>
+    <div class="ind-card neutral" id="cVol">
+      <div class="ind-name">VOLUME DELTA</div>
+      <div class="ind-val neutral" id="vVol">---</div>
+      <div class="ind-detail" id="dVol">Buy vs Sell</div>
+    </div>
+  </div>
+
+  <!-- Trade Setup -->
+  <div class="setup-card">
+    <div class="sec-title">▸ إعداد الصفقة — 20x Leverage</div>
+    <div class="setup-grid">
+      <div><div class="s-lbl">ENTRY</div><div class="s-val s-entry" id="sEntry">---</div></div>
+      <div><div class="s-lbl">TAKE PROFIT +5%</div><div class="s-val s-tp" id="sTp">---</div></div>
+      <div><div class="s-lbl">STOP LOSS</div><div class="s-val s-sl" id="sSl">---</div></div>
+      <div><div class="s-lbl">BREAK EVEN 50%</div><div class="s-val s-be" id="sBe">---</div></div>
+    </div>
+  </div>
+
+  <!-- Trade Controls -->
+  <div class="trade-controls">
+    <button class="btn-win" onclick="recordTrade(true)">✓ صفقة رابحة</button>
+    <button class="btn-lose" onclick="recordTrade(false)">✗ صفقة خاسرة</button>
+    <button class="btn-reset" onclick="resetTrades()">↺</button>
+  </div>
+
+  <!-- Compound -->
+  <div class="compound-card">
+    <div class="sec-title">▸ Compounding Tracker — x16</div>
+    <div class="cmp-grid" id="cmpGrid"></div>
+    <div class="cmp-capital">
+      <div class="cmp-now">رأس المال: <span id="capNow">10.00</span> USDT</div>
+      <div class="cmp-target">هدف x16: <span id="capTarget">655,360</span></div>
+    </div>
+    <div class="legend">
+      <span style="color:var(--green)">■ رابحة</span>
+      <span style="color:var(--accent)">■ الحالية</span>
+      <span style="color:var(--dim)">■ قادمة</span>
+    </div>
+  </div>
+
+  <!-- Log -->
+  <div class="log-card">
+    <div class="sec-title" style="margin-bottom:0">▸ سجل التحليل</div>
+    <div class="log-list" id="logList"></div>
+  </div>
+
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────
+const S = {
+  completedTrades: parseInt(localStorage.getItem('btc_trades')||'0'),
+  capital: parseFloat(localStorage.getItem('btc_capital')||'10'),
+  price: null,
+  klines4h: [],
+  klines1h: [],
+  logs: []
+};
+
+// ── Save / Load ────────────────────────────────────────
+function saveState() {
+  localStorage.setItem('btc_trades',  S.completedTrades);
+  localStorage.setItem('btc_capital', S.capital);
+}
+
+// ── Trade Recording ────────────────────────────────────
+function recordTrade(win) {
+  if(win) {
+    if(S.completedTrades >= 16) return;
+    S.capital = S.capital * 2;
+    S.completedTrades++;
+    log(`✓ صفقة #${S.completedTrades} رابحة — رأس المال: ${S.capital.toFixed(2)} USDT`, 'ok');
+  } else {
+    S.capital = 10;
+    S.completedTrades = 0;
+    log('✗ صفقة خاسرة — تم إعادة الضبط إلى 10 USDT', 'err');
+  }
+  saveState();
+  buildGrid();
+}
+
+function resetTrades() {
+  if(!confirm('إعادة ضبط كل الصفقات؟')) return;
+  S.capital = 10;
+  S.completedTrades = 0;
+  saveState();
+  buildGrid();
+  log('تم إعادة الضبط', 'warn');
+}
+
+// ── Compound Grid ──────────────────────────────────────
+function buildGrid() {
+  const g = document.getElementById('cmpGrid');
+  g.innerHTML = '';
+  for(let i=1;i<=16;i++){
+    const val = 10 * Math.pow(2,i);
+    const d = document.createElement('div');
+    d.className = 't-box ' + (i<=S.completedTrades?'done':i===S.completedTrades+1?'curr':'pend');
+    const disp = val>=1000000?(val/1000000).toFixed(1)+'M':val>=1000?(val/1000).toFixed(0)+'K':val.toFixed(0);
+    d.innerHTML = `<span class="tn">#${i}</span><span class="tv">${disp}</span>`;
+    g.appendChild(d);
+  }
+  document.getElementById('capNow').textContent    = S.capital.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  document.getElementById('capTarget').textContent = (10*Math.pow(2,16)).toLocaleString('en-US',{maximumFractionDigits:0});
+}
+
+// ── Log ────────────────────────────────────────────────
+function log(msg,type=''){
+  const t = new Date().toTimeString().slice(0,5);
+  S.logs.unshift({t,msg,type});
+  if(S.logs.length>25) S.logs.pop();
+  document.getElementById('logList').innerHTML =
+    S.logs.map(l=>`<div class="log-row"><span class="log-t">${l.t}</span><span class="log-m ${l.type}">${l.msg}</span></div>`).join('');
+}
+
+// ── Math ───────────────────────────────────────────────
+function calcRSI(closes, p=14){
+  if(closes.length<p+1) return 50;
+  let g=0,ls=0;
+  for(let i=closes.length-p;i<closes.length;i++){
+    const d=closes[i]-closes[i-1];
+    d>0?g+=d:ls+=Math.abs(d);
+  }
+  const ag=g/p, al=ls/p;
+  if(al===0) return 100;
+  return 100-(100/(1+ag/al));
+}
+
+function calcEMA(arr, p){
+  const k=2/(p+1);
+  let e=arr[0];
+  for(let i=1;i<arr.length;i++) e=arr[i]*k+e*(1-k);
+  return e;
+}
+
+function calcIchimoku(klines){
+  if(klines.length<52) return {signal:'NEUTRAL',detail:'بيانات غير كافية'};
+  const h=klines.map(k=>k.h), l=klines.map(k=>k.l), c=klines.map(k=>k.c);
+  const last=c[c.length-1];
+  const mx=a=>Math.max(...a), mn=a=>Math.min(...a);
+  const ten=(mx(h.slice(-9))+mn(l.slice(-9)))/2;
+  const kij=(mx(h.slice(-26))+mn(l.slice(-26)))/2;
+  const sA=(ten+kij)/2;
+  const sB=(mx(h.slice(-52))+mn(l.slice(-52)))/2;
+  const top=Math.max(sA,sB), bot=Math.min(sA,sB);
+  if(last>top) return{signal:'BULLISH',detail:`فوق الكومو ✓ ${top.toFixed(0)}`};
+  if(last<bot) return{signal:'BEARISH',detail:`تحت الكومو ✗ ${bot.toFixed(0)}`};
+  return{signal:'NEUTRAL',detail:'داخل الكومو — ضبابي'};
+}
+
+function calcFib(klines){
+  if(klines.length<10) return{z:'AWAY',inP:false,nearP:false,detail:'---'};
+  const h=klines.map(k=>k.h), l=klines.map(k=>k.l);
+  const SH=Math.max(...h.slice(-60)), SL=Math.min(...l.slice(-60));
+  const p=klines[klines.length-1].c;
+  const f618=SH-(SH-SL)*0.618, f65=SH-(SH-SL)*0.65;
+  const hi=Math.max(f618,f65), lo=Math.min(f618,f65);
+  const inP=p>=lo*0.995&&p<=hi*1.005;
+  const nearP=p>=lo*0.97&&p<=hi*1.03;
+  return{z:inP?'IN ZONE':nearP?'NEAR':'AWAY',inP,nearP,
+    detail:`0.618: ${f618.toFixed(0)} | H:${SH.toFixed(0)}`};
+}
+
+function detectSMC(klines){
+  if(klines.length<10) return{signal:'NEUTRAL',detail:'بيانات غير كافية'};
+  const r=klines.slice(-25);
+  let choch=false,fvg=false,ob=false;
+  for(let i=2;i<r.length;i++){
+    // CHoCH
+    if(r[i-2].c>r[i-1].c&&r[i].c>r[i-2].c) choch=true;
+    if(r[i-2].c<r[i-1].c&&r[i].c<r[i-2].c) choch=true;
+    // FVG
+    const gap=r[i].l-r[i-2].h;
+    if(Math.abs(gap)/r[i].c>0.0006) fvg=true;
+    // OB
+    const body=Math.abs(r[i].c-r[i].o), range=r[i].h-r[i].l;
+    if(range>0&&body/range>0.72) ob=true;
+  }
+  const sc=(choch?1:0)+(fvg?1:0)+(ob?1:0);
+  return{
+    signal:sc>=2?'ACTIVE':sc===1?'FORMING':'NEUTRAL',
+    detail:`CHoCH:${choch?'✓':'✗'} FVG:${fvg?'✓':'✗'} OB:${ob?'✓':'✗'}`
+  };
+}
+
+function calcVolDelta(klines){
+  if(!klines.length) return{signal:'NEUTRAL',detail:'---'};
+  const r=klines.slice(-12);
+  let buy=0,sell=0;
+  r.forEach(k=>k.c>k.o?buy+=k.v:sell+=k.v);
+  const pct=(buy/(buy+sell)*100).toFixed(0);
+  if(buy>sell*1.25) return{signal:'BULLISH',detail:`شراء ${pct}% — ضغط قوي`};
+  if(sell>buy*1.25) return{signal:'BEARISH',detail:`شراء ${pct}% — بيع سائد`};
+  return{signal:'NEUTRAL',detail:`شراء ${pct}% — متوازن`};
+}
+
+// ── UI ─────────────────────────────────────────────────
+function setCard(cId,vId,dId,signal,val,detail){
+  const cls=signal==='BULLISH'||signal==='ACTIVE'?'bullish':signal==='BEARISH'?'bearish':'neutral';
+  document.getElementById(cId).className=`ind-card ${cls}`;
+  const ve=document.getElementById(vId);
+  ve.className=`ind-val ${cls}`;
+  ve.textContent=val;
+  document.getElementById(dId).textContent=detail;
+}
+
+function setSignal(sig,sub,conf){
+  const b=document.getElementById('sigBadge');
+  b.className=`sig-badge ${sig}`;
+  b.textContent=sig==='LONG'?'▲ LONG':sig==='SHORT'?'▼ SHORT':'◈ WAIT';
+  document.getElementById('sigSub').textContent=sub;
+  document.getElementById('confPct').textContent=conf;
+  document.getElementById('confFill').style.width=conf+'%';
+}
+
+function setSetup(price,dir){
+  if(!price||!dir){
+    ['sEntry','sTp','sSl','sBe'].forEach(id=>document.getElementById(id).textContent='---');
+    return;
+  }
+  const tp=dir==='LONG'?price*1.05:price*0.95;
+  const sl=dir==='LONG'?price*0.992:price*1.008;
+  const be=dir==='LONG'?price*1.025:price*0.975;
+  const fmt=n=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  document.getElementById('sEntry').textContent=fmt(price);
+  document.getElementById('sTp').textContent=fmt(tp);
+  document.getElementById('sSl').textContent=fmt(sl);
+  document.getElementById('sBe').textContent=fmt(be);
+}
+
+// ── Analyze ────────────────────────────────────────────
+function analyze(){
+  const {klines4h, klines1h, price} = S;
+  if(!klines4h.length||!price) return;
+
+  const closes4h = klines4h.map(k=>k.c);
+  const RSI  = calcRSI(closes4h);
+  const ICH  = calcIchimoku(klines4h);
+  const FIB  = calcFib(klines4h);
+  const SMC  = detectSMC(klines1h.length?klines1h:klines4h);
+  const VOL  = calcVolDelta(klines1h.length?klines1h:klines4h);
+
+  const closes1h = (klines1h.length?klines1h:klines4h).map(k=>k.c);
+  const e20  = calcEMA(closes1h.slice(-20),20);
+  const bullTrend = price > e20;
+
+  // Set cards
+  const rCls = RSI<40?'BULLISH':RSI>60?'BEARISH':'NEUTRAL';
+  setCard('cRsi','vRsi','dRsi',rCls,RSI.toFixed(1),
+    RSI<30?'Oversold ✓ LONG':RSI>70?'Overbought ✗':'منطقة محايدة');
+
+  setCard('cIch','vIch','dIch',ICH.signal,ICH.signal,ICH.detail);
+
+  const fCls=FIB.inP?'BULLISH':FIB.nearP?'NEUTRAL':'BEARISH';
+  setCard('cFib','vFib','dFib',fCls,FIB.z,FIB.detail);
+
+  setCard('cSmc','vSmc','dSmc',
+    SMC.signal==='ACTIVE'?'BULLISH':SMC.signal==='FORMING'?'NEUTRAL':'NEUTRAL',
+    SMC.signal, SMC.detail);
+
+  setCard('cTrend','vTrend','dTrend',
+    bullTrend?'BULLISH':'BEARISH',
+    bullTrend?'BULLISH':'BEARISH',
+    `EMA20: ${e20.toFixed(0)}`);
+
+  setCard('cVol','vVol','dVol',VOL.signal,VOL.signal,VOL.detail);
+
+  // Score
+  let L=0,Sh=0,max=6;
+  if(ICH.signal==='BULLISH')L++; else if(ICH.signal==='BEARISH')Sh++;
+  if(RSI<45)L++; else if(RSI>55)Sh++;
+  if(FIB.inP||FIB.nearP)L++;
+  if(SMC.signal==='ACTIVE'){bullTrend?L++:Sh++;}
+  bullTrend?L++:Sh++;
+  VOL.signal==='BULLISH'?L++:VOL.signal==='BEARISH'?Sh++:0;
+
+  const conf=Math.round(Math.max(L,Sh)/max*100);
+  let sig,sub,dir=null;
+
+  if(L>=4&&L>Sh){
+    sig='LONG';dir='LONG';
+    sub=`${L}/${max} مؤشرات صاعدة\nRSI:${RSI.toFixed(0)} ${FIB.inP?'| Fib✓':''} ${ICH.signal==='BULLISH'?'| Kumo✓':''}`;
+    log(`إشارة LONG — ثقة ${conf}%`,'ok');
+  } else if(Sh>=4&&Sh>L){
+    sig='SHORT';dir='SHORT';
+    sub=`${Sh}/${max} مؤشرات هابطة\nRSI:${RSI.toFixed(0)} | EMA هابط`;
+    log(`إشارة SHORT — ثقة ${conf}%`,'warn');
+  } else {
+    sig='WAIT';
+    sub=`متضاربة (${L} صاعد / ${Sh} هابط)\nانتظر تأكيد SMC على 1H`;
+    log('انتظار — إشارة غير واضحة','warn');
+  }
+
+  setSignal(sig,sub,conf);
+  setSetup(price,dir);
+}
+
+// ── Fetch OKX ──────────────────────────────────────────
+async function fetchOKX(instId, bar, limit=100){
+  const url = `https://www.okx.com/api/v5/market/candles?instId=${instId}&bar=${bar}&limit=${limit}`;
+  const r = await fetch(url);
+  if(!r.ok) throw new Error(`OKX ${bar}: HTTP ${r.status}`);
+  const json = await r.json();
+  if(json.code!=='0') throw new Error(`OKX: ${json.msg}`);
+  // OKX returns: [ts, o, h, l, c, vol, volCcy, volCcyQuote, confirm]
+  return json.data.reverse().map(k=>({
+    t: parseInt(k[0]),
+    o: parseFloat(k[1]),
+    h: parseFloat(k[2]),
+    l: parseFloat(k[3]),
+    c: parseFloat(k[4]),
+    v: parseFloat(k[5])
+  }));
+}
+
+async function fetchOKXTicker(instId){
+  const r = await fetch(`https://www.okx.com/api/v5/market/ticker?instId=${instId}`);
+  if(!r.ok) throw new Error(`Ticker: ${r.status}`);
+  const json = await r.json();
+  if(json.code!=='0') throw new Error(json.msg);
+  return json.data[0];
+}
+
+async function fetchAndAnalyze(){
+  const btn = document.getElementById('refreshBtn');
+  const err = document.getElementById('errBox');
+  btn.disabled=true;
+  btn.textContent='⟳ جاري التحليل...';
+  err.style.display='none';
+  log('جاري جلب بيانات OKX...');
+
+  try {
+    const [ticker, klines4h, klines1h] = await Promise.all([
+      fetchOKXTicker('BTC-USDT'),
+      fetchOKX('BTC-USDT','4H',100),
+      fetchOKX('BTC-USDT','1H',100)
+    ]);
+
+    S.price    = parseFloat(ticker.last);
+    S.klines4h = klines4h;
+    S.klines1h = klines1h;
+
+    const chg = parseFloat(ticker.sodUtc8) > 0
+      ? ((S.price - parseFloat(ticker.sodUtc8)) / parseFloat(ticker.sodUtc8) * 100)
+      : parseFloat(ticker.change24h||0)*100;
+
+    const fmt = n => parseFloat(n).toLocaleString('en-US',{maximumFractionDigits:0});
+    document.getElementById('priceVal').textContent = S.price.toLocaleString('en-US',{maximumFractionDigits:0});
+
+    const ce = document.getElementById('priceChg');
+    // OKX sodUtc8 = open price today UTC+8
+    const open = parseFloat(ticker.sodUtc8)||S.price;
+    const pct  = ((S.price-open)/open*100);
+    ce.textContent = `${pct>=0?'+':''}${pct.toFixed(2)}% (اليوم)`;
+    ce.className = `price-chg ${pct>=0?'up':'dn'}`;
+
+    document.getElementById('high24').textContent = fmt(ticker.high24h);
+    document.getElementById('low24').textContent  = fmt(ticker.low24h);
+    document.getElementById('updTime').textContent = new Date().toTimeString().slice(0,5);
+
+    log(`السعر: $${S.price.toLocaleString()} | ${pct.toFixed(2)}%`,'ok');
+    analyze();
+
+  } catch(e){
+    const msg = `فشل الاتصال: ${e.message}`;
+    err.textContent = msg + '\n\nتأكد من الاتصال بالإنترنت وحاول مرة أخرى.';
+    err.style.display='block';
+    log(msg,'err');
+    console.error(e);
+  } finally {
+    btn.disabled=false;
+    btn.textContent='⟳ تحليل الآن';
+  }
+}
+
+// ── Init ───────────────────────────────────────────────
+buildGrid();
+fetchAndAnalyze();
+setInterval(fetchAndAnalyze, 5*60*1000);
+</script>
+</body>
+</html>
